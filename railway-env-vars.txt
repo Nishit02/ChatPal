@@ -1,0 +1,12 @@
+PORT=5000
+NODE_ENV=production
+JWT_SECRET=4N3alBQXp0pyB9/HNJmcx5wj67W4BJ8sXBdScc6If4M=
+
+# Optional: MongoDB Atlas (for data persistence)
+# MONGO_URI=mongodb+srv://user:pass@cluster.mongodb.net/chatpal?retryWrites=true&w=majority
+
+# Optional: Cloudinary (for image uploads)
+# CLOUDINARY_CLOUD_NAME=your-cloud-name
+# CLOUDINARY_API_KEY=your-api-key
+# CLOUDINARY_API_SECRET=your-api-secret
+

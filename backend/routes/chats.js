@@ -110,7 +110,7 @@ router.post('/:id/forward', auth, async (req, res) => {
     
     const newMessage = new Message({
       chat: req.params.id,
-      from: req.user.id,
+      from: req.user._id || req.user.id,
       content,
       type,
       forwardedFrom: originalMessageId

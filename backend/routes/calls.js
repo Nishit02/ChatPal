@@ -8,7 +8,7 @@ const User = require('../models/User');
 router.post('/:userId/start', auth, async (req, res) => {
   try {
     const { type } = req.body; // 'audio' or 'video'
-    const callerId = req.user.id;
+    const callerId = req.user._id || req.user.id;
     const recipientId = req.params.userId;
 
     // Verify recipient exists
@@ -83,7 +83,7 @@ router.post('/:callId/end', auth, async (req, res) => {
 // Get call history for a user
 router.get('/history', auth, async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id || req.user.id;
     const calls = await Call.find({
       $or: [{ caller: userId }, { recipient: userId }],
     })

@@ -27,17 +27,38 @@ export default function LoginPage() {
       const { instance } = apiWrapper;
       // Use 'identifier' field as per API requirements
       const res = await instance.post('/auth/login', { identifier: credential, password });
+      console.log('📥 Login response:', res.data);
+      
       if (res.data.success) {
-        // Extract token and user from response
+        // Extract token and user from response (supports both nested and flat structure)
         const { token, user } = res.data.data || res.data;
+        
+        if (!token || !user) {
+          console.error('❌ Missing token or user in response:', { token: !!token, user: !!user });
+          setError('Login successful but invalid response format. Please try again.');
+          return;
+        }
+        
+        console.log('✅ Login successful, user:', user.username || user.fullName);
         login({ token, user });
       } else {
-        setError(res.data.message || 'Login failed');
+        const errorMsg = res.data.message || 'Login failed';
+        console.error('❌ Login failed:', errorMsg);
+        setError(errorMsg);
       }
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Login failed. Please check your credentials.';
+      let msg = err.response?.data?.message || err.message || 'Login failed. Please check your credentials.';
+      // Show user-friendly network error message
+      if (err.isNetworkError && err.userMessage) {
+        msg = err.userMessage;
+      } else if (err.isNetworkError) {
+        msg = 'Cannot connect to server. Please check your internet connection and ensure the backend is running.';
+      }
       setError(msg);
       console.error('Login error:', err);
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/19de1faf-0c8e-405e-a9bb-8ec68df77bfb',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'LoginPage.jsx:37',message:'Login error caught',data:{message:msg,hasResponse:!!err.response,responseStatus:err.response?.status,isNetworkError:err.isNetworkError,code:err.code,config:{url:err.config?.url,baseURL:err.config?.baseURL}},timestamp:Date.now(),sessionId:'debug-session',runId:'deployment-debug',hypothesisId:'A,B,C,D'})}).catch(()=>{});
+      // #endregion
     } finally {
       setLoading(false);
     }
@@ -71,14 +92,29 @@ export default function LoginPage() {
       };
       const res = await instance.post('/auth/register', payload);
       if (res.data.success) {
-        login(res.data);
+        // Extract token and user from response (supports both nested and flat structure)
+        const { token, user } = res.data.data || res.data;
+        if (token && user) {
+          login({ token, user });
+        } else {
+          setError('Registration successful but invalid response format');
+        }
       } else {
         setError(res.data.message || 'Registration failed');
       }
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Registration failed. Please try again.';
+      let msg = err.response?.data?.message || err.message || 'Registration failed. Please try again.';
+      // Show user-friendly network error message
+      if (err.isNetworkError && err.userMessage) {
+        msg = err.userMessage;
+      } else if (err.isNetworkError) {
+        msg = 'Cannot connect to server. Please check your internet connection and ensure the backend is running.';
+      }
       setError(msg);
       console.error('Register error:', err);
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/19de1faf-0c8e-405e-a9bb-8ec68df77bfb',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'LoginPage.jsx:78',message:'Register error caught',data:{message:msg,hasResponse:!!err.response,responseStatus:err.response?.status,isNetworkError:err.isNetworkError,code:err.code,config:{url:err.config?.url,baseURL:err.config?.baseURL}},timestamp:Date.now(),sessionId:'debug-session',runId:'deployment-debug',hypothesisId:'A,B,C,D'})}).catch(()=>{});
+      // #endregion
     } finally {
       setLoading(false);
     }

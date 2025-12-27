@@ -1,0 +1,17 @@
+{
+  "name": "chatpal-app",
+  "version": "1.0.0",
+  "description": "ChatPal - Full-stack messaging application",
+  "scripts": {
+    "install-all": "cd backend && npm install && cd ../client && npm install",
+    "build": "cd backend && npm install && cd ../client && npm install && npm run build",
+    "start": "cd backend && npm start",
+    "dev": "concurrently \"cd backend && npm run dev\" \"cd client && npm run dev\""
+  },
+  "keywords": ["chat", "messaging", "socket.io", "react"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

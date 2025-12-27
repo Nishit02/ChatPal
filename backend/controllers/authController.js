@@ -1,7 +1,30 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const mongoose = require('mongoose');
 require('dotenv').config();
+
+// Helper to check MongoDB connection
+const checkMongoConnection = async (maxRetries = 3, retryDelay = 1000) => {
+  const mongoose = require('mongoose');
+  
+  for (let i = 0; i < maxRetries; i++) {
+    if (mongoose.connection.readyState === 1) {
+      // Connected
+      return true;
+    }
+    
+    if (i < maxRetries - 1) {
+      // Wait before retrying
+      await new Promise(resolve => setTimeout(resolve, retryDelay));
+    }
+  }
+  
+  // Still not connected after retries
+  const state = mongoose.connection.readyState;
+  const states = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+  throw new Error(`MongoDB not connected. Current state: ${states[state] || 'unknown'} (${state}). Connection timeout - please try again.`);
+};
 
 // Validation utilities
 const validatePhoneNumber = (phone) => {
@@ -146,6 +169,18 @@ const register = async (req, res) => {
     // Format phone number
     const formattedPhone = phoneNumber ? formatPhoneNumber(phoneNumber) : null;
 
+    // Check MongoDB connection before querying
+    try {
+      await checkMongoConnection(3, 500);
+    } catch (connectionError) {
+      console.error('MongoDB connection check failed:', connectionError.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection temporarily unavailable. Please try again in a moment.',
+        error: 'DATABASE_CONNECTION_ERROR'
+      });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({
       $or: [
@@ -153,7 +188,7 @@ const register = async (req, res) => {
         ...(formattedPhone ? [{ phoneNumber: formattedPhone }] : []),
         ...(email ? [{ email }] : [])
       ]
-    });
+    }).timeout(30000); // Set query timeout to 30 seconds
 
     // #region agent log
     safeLog({
@@ -282,16 +317,15 @@ const login = async (req, res) => {
       });
     }
 
-    // Check database connection
-    const mongoose = require('mongoose');
-    if (mongoose.connection.readyState !== 1) {
-      console.error('❌ Database not connected. State:', mongoose.connection.readyState);
-      // #region agent log
-      safeLog({runId:'run1',hypothesisId:'H2',location:'authController.js:login:dbState',message:'db not connected',data:{state:mongoose.connection.readyState}});
-      // #endregion
+    // Check MongoDB connection with retry
+    try {
+      await checkMongoConnection(3, 500);
+    } catch (connectionError) {
+      console.error('MongoDB connection check failed:', connectionError.message);
       return res.status(503).json({
         success: false,
-        message: 'Database not connected. Please try again.'
+        message: 'Database connection temporarily unavailable. Please try again in a moment.',
+        error: 'DATABASE_CONNECTION_ERROR'
       });
     }
 
@@ -315,10 +349,10 @@ const login = async (req, res) => {
     safeLog({runId:'run1',hypothesisId:'H1',location:'authController.js:login:criteria',message:'search criteria',data:{criteria:searchCriteria}});
     // #endregion
 
-    // Find user
+    // Find user with timeout
     let user;
     try {
-      user = await User.findOne(searchCriteria);
+      user = await User.findOne(searchCriteria).timeout(30000);
       console.log('🔵 User found:', !!user);
       // #region agent log
       safeLog({runId:'run1',hypothesisId:'H3',location:'authController.js:login:userQuery',message:'user query result',data:{found:!!user,userId:user?._id?.toString(),hasHash:!!user?.passwordHash}});
